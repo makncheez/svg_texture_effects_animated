@@ -1,0 +1,405 @@
+
+<style> 
+*{box-sizing:border-box;margin:0;padding:0}
+#app{padding:1rem 0;font-family:var(--font-sans)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;align-items:center}
+.tab-btn{padding:6px 16px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:transparent;cursor:pointer;font-size:13px;color:var(--color-text-secondary);transition:all 0.15s}
+.tab-btn.active{background:var(--color-text-primary);color:var(--color-background-primary);border-color:var(--color-text-primary)}
+.controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:1rem;padding:12px 16px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);background:var(--color-background-secondary)}
+.cg{display:flex;align-items:center;gap:6px}
+.cg label{font-size:12px;color:var(--color-text-secondary);white-space:nowrap}
+.cg input[type=range]{width:80px}
+.cg span{font-size:12px;font-weight:500;min-width:26px}
+.cg select{font-size:12px;padding:3px 6px;border:0.5px solid var(--color-border-secondary);border-radius:4px;background:var(--color-background-primary);color:var(--color-text-primary)}
+.anim-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:1rem;padding:10px 16px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);background:var(--color-background-primary)}
+.anim-controls .section-label{font-size:11px;color:var(--color-text-tertiary);text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
+.panels{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.panel{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden;background:var(--color-background-secondary)}
+.panel-label{font-size:11px;color:var(--color-text-secondary);padding:6px 12px;border-bottom:0.5px solid var(--color-border-tertiary);display:flex;justify-content:space-between;align-items:center}
+.panel-label button{font-size:11px;padding:2px 8px;border:0.5px solid var(--color-border-secondary);border-radius:4px;background:transparent;cursor:pointer;color:var(--color-text-secondary)}
+canvas{display:block;width:100%}
+.drop-zone{border:1.5px dashed var(--color-border-secondary);border-radius:var(--border-radius-lg);padding:2.5rem 1rem;text-align:center;cursor:pointer;transition:border-color 0.15s;margin-bottom:1rem}
+.drop-zone:hover{border-color:var(--color-text-primary)}
+.drop-zone p{font-size:13px;color:var(--color-text-secondary);margin-top:6px}
+.drop-zone i{font-size:28px;color:var(--color-text-tertiary)}
+#dl-btn{margin-left:auto;padding:6px 14px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:transparent;cursor:pointer;font-size:13px;color:var(--color-text-secondary);display:flex;align-items:center;gap:6px}
+#play-btn{padding:6px 14px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:transparent;cursor:pointer;font-size:13px;color:var(--color-text-secondary);display:flex;align-items:center;gap:6px}
+#play-btn.playing{background:var(--color-text-primary);color:var(--color-background-primary);border-color:var(--color-text-primary)}
+</style>
+
+<div id="app">
+  <h2 class="sr-only">Animated SVG texture effects — upload a photo to generate halftone, dither, or rough texture with live motion</h2>
+
+  <div id="upload-area" class="drop-zone">
+    <i class="ti ti-upload" aria-hidden="true"></i>
+    <p>Drop a JPG/PNG here or click to upload</p>
+    <input type="file" id="file-input" accept="image/*" style="display:none">
+  </div>
+
+  <div id="editor" style="display:none">
+    <div class="toolbar">
+      <button class="tab-btn active" data-mode="halftone">Halftone</button>
+      <button class="tab-btn" data-mode="dither">Dither</button>
+      <button class="tab-btn" data-mode="rough">Rough</button>
+      <button id="dl-btn"><i class="ti ti-download" aria-hidden="true"></i> SVG</button>
+    </div>
+
+    <div class="controls" id="ctrl-halftone">
+      <div class="cg"><label>Grid</label><input type="range" id="ht-grid" min="4" max="24" value="10" step="1"><span id="ht-grid-v">10</span></div>
+      <div class="cg"><label>Max r</label><input type="range" id="ht-radius" min="30" max="100" value="85" step="5"><span id="ht-radius-v">85</span>%</div>
+      <div class="cg"><label>Ink</label><input type="color" id="ht-color" value="#1a1a1a" style="width:28px;height:22px;border:0.5px solid var(--color-border-secondary);border-radius:4px;cursor:pointer;padding:1px"></div>
+      <div class="cg"><label>BG</label><input type="color" id="ht-bg" value="#f5f0e8" style="width:28px;height:22px;border:0.5px solid var(--color-border-secondary);border-radius:4px;cursor:pointer;padding:1px"></div>
+      <div class="cg"><label>Shape</label><select id="ht-shape"><option value="circle">Circles</option><option value="square">Squares</option><option value="diamond">Diamonds</option></select></div>
+    </div>
+
+    <div class="controls" id="ctrl-dither" style="display:none">
+      <div class="cg"><label>Dot size</label><input type="range" id="dt-size" min="1" max="6" value="2" step="1"><span id="dt-size-v">2</span>px</div>
+      <div class="cg"><label>Threshold</label><input type="range" id="dt-thresh" min="64" max="200" value="128" step="1"><span id="dt-thresh-v">128</span></div>
+      <div class="cg"><label>Algorithm</label><select id="dt-algo"><option value="floyd">Floyd-Steinberg</option><option value="bayer">Bayer</option><option value="atkinson">Atkinson</option></select></div>
+      <div class="cg"><label>Ink</label><input type="color" id="dt-color" value="#1a1a1a" style="width:28px;height:22px;border:0.5px solid var(--color-border-secondary);border-radius:4px;cursor:pointer;padding:1px"></div>
+      <div class="cg"><label>BG</label><input type="color" id="dt-bg" value="#f5f0e8" style="width:28px;height:22px;border:0.5px solid var(--color-border-secondary);border-radius:4px;cursor:pointer;padding:1px"></div>
+    </div>
+
+    <div class="controls" id="ctrl-rough" style="display:none">
+      <div class="cg"><label>Block</label><input type="range" id="rg-block" min="4" max="20" value="8" step="1"><span id="rg-block-v">8</span>px</div>
+      <div class="cg"><label>Roughness</label><input type="range" id="rg-rough" min="0" max="6" value="2.5" step="0.5"><span id="rg-rough-v">2.5</span></div>
+      <div class="cg"><label>Stroke</label><input type="range" id="rg-stroke" min="0.5" max="3" value="1" step="0.5"><span id="rg-stroke-v">1</span></div>
+      <div class="cg"><label>Style</label><select id="rg-style"><option value="hatched">Hatched</option><option value="cross">Crosshatch</option><option value="dots">Stipple</option></select></div>
+    </div>
+
+    <div class="anim-controls">
+      <span class="section-label">Motion</span>
+      <button id="play-btn"><i class="ti ti-player-play" aria-hidden="true"></i> Animate</button>
+      <div class="cg"><label>Effect</label><select id="anim-type"><option value="bounce">Bounce / pulse</option><option value="color">Color shift</option><option value="wave">Wave drift</option><option value="breathe">Breathe in/out</option></select></div>
+      <div class="cg"><label>Speed</label><input type="range" id="anim-speed" min="0.2" max="3" value="1" step="0.1"><span id="anim-speed-v">1.0</span>x</div>
+      <div class="cg"><label>Intensity</label><input type="range" id="anim-intensity" min="1" max="10" value="4" step="1"><span id="anim-intensity-v">4</span></div>
+      <div class="cg"><label>Color A</label><input type="color" id="anim-color-a" value="#1a1a1a" style="width:28px;height:22px;border:0.5px solid var(--color-border-secondary);border-radius:4px;cursor:pointer;padding:1px"></div>
+      <div class="cg"><label>Color B</label><input type="color" id="anim-color-b" value="#c45a30" style="width:28px;height:22px;border:0.5px solid var(--color-border-secondary);border-radius:4px;cursor:pointer;padding:1px"></div>
+    </div>
+
+    <div class="panels">
+      <div class="panel">
+        <div class="panel-label">Original</div>
+        <canvas id="src-canvas"></canvas>
+      </div>
+      <div class="panel">
+        <div class="panel-label">Output <button id="copy-btn">Copy SVG</button></div>
+        <canvas id="out-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const uploadArea=document.getElementById('upload-area');
+const fileInput=document.getElementById('file-input');
+const editor=document.getElementById('editor');
+const srcCanvas=document.getElementById('src-canvas');
+const outCanvas=document.getElementById('out-canvas');
+let W=0,H=0,imgData=null;
+let fullW=0,fullH=0,fullImgData=null;
+let currentMode='halftone';
+let elements=[];
+let animating=false;
+let rafId=null;
+let t=0;
+let renderTimeout=null;
+
+uploadArea.addEventListener('click',()=>fileInput.click());
+uploadArea.addEventListener('dragover',e=>{e.preventDefault()});
+uploadArea.addEventListener('drop',e=>{e.preventDefault();loadFile(e.dataTransfer.files[0])});
+fileInput.addEventListener('change',e=>loadFile(e.target.files[0]));
+
+function loadFile(file){
+  if(!file)return;
+  const img=new Image();
+  img.onload=()=>{
+    const MAX=280,MAX_EX=1200;
+    const sc=Math.min(MAX/img.width,MAX/img.height,1);
+    W=Math.round(img.width*sc);H=Math.round(img.height*sc);
+    srcCanvas.width=W;srcCanvas.height=H;
+    outCanvas.width=W;outCanvas.height=H;
+    srcCanvas.style.aspectRatio=W+'/'+H;
+    outCanvas.style.aspectRatio=W+'/'+H;
+    const ctx=srcCanvas.getContext('2d');
+    ctx.drawImage(img,0,0,W,H);
+    imgData=ctx.getImageData(0,0,W,H);
+    const scEx=Math.min(MAX_EX/img.width,MAX_EX/img.height,1);
+    fullW=Math.round(img.width*scEx);fullH=Math.round(img.height*scEx);
+    const offscreen=document.createElement('canvas');offscreen.width=fullW;offscreen.height=fullH;
+    const octx=offscreen.getContext('2d');octx.drawImage(img,0,0,fullW,fullH);
+    fullImgData=octx.getImageData(0,0,fullW,fullH);
+    uploadArea.style.display='none';
+    editor.style.display='block';
+    buildElements();
+    drawFrame(0);
+  };
+  img.src=URL.createObjectURL(file);
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMode=btn.dataset.mode;
+    ['halftone','dither','rough'].forEach(m=>{
+      document.getElementById('ctrl-'+m).style.display=m===currentMode?'flex':'none';
+    });
+    if(imgData){buildElements();drawFrame(t);}
+  });
+});
+
+function bindCtrl(id,valId,fn){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.addEventListener('input',()=>{
+    if(valId)document.getElementById(valId).textContent=parseFloat(el.value).toFixed(el.step&&el.step<1?1:0);
+    clearTimeout(renderTimeout);
+    renderTimeout=setTimeout(()=>{if(imgData){buildElements();drawFrame(t);}},60);
+  });
+}
+bindCtrl('ht-grid','ht-grid-v');bindCtrl('ht-radius','ht-radius-v');bindCtrl('ht-color');bindCtrl('ht-bg');bindCtrl('ht-shape');
+bindCtrl('dt-size','dt-size-v');bindCtrl('dt-thresh','dt-thresh-v');bindCtrl('dt-algo');bindCtrl('dt-color');bindCtrl('dt-bg');
+bindCtrl('rg-block','rg-block-v');bindCtrl('rg-rough','rg-rough-v');bindCtrl('rg-stroke','rg-stroke-v');bindCtrl('rg-style');
+bindCtrl('anim-speed','anim-speed-v');bindCtrl('anim-intensity','anim-intensity-v');
+document.getElementById('anim-type').addEventListener('change',()=>{});
+document.getElementById('anim-color-a').addEventListener('input',()=>{});
+document.getElementById('anim-color-b').addEventListener('input',()=>{});
+
+function grayAt(d,x,y,w){const i=(y*w+x)*4;return d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114;}
+
+function hexToRgb(h){const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);return[r,g,b];}
+function lerpColor(a,b,t){return[Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)];}
+function rgbStr(c){return`rgb(${c[0]},${c[1]},${c[2]})`;}
+
+function buildElements(srcData,srcW,srcH){
+  const isExport=!!srcData;
+  if(!isExport){elements=[];srcData=imgData;srcW=W;srcH=H;}
+  const out=isExport?[]:elements;
+  const d=srcData.data;
+  if(currentMode==='halftone'){
+    const grid=parseInt(document.getElementById('ht-grid').value);
+    const maxR=parseInt(document.getElementById('ht-radius').value)/100;
+    const shape=document.getElementById('ht-shape').value;
+    for(let y=0;y<srcH;y+=grid){
+      for(let x=0;x<srcW;x+=grid){
+        let sum=0,cnt=0;
+        for(let dy=0;dy<grid&&y+dy<srcH;dy++)for(let dx=0;dx<grid&&x+dx<srcW;dx++){sum+=grayAt(d,x+dx,y+dy,srcW);cnt++;}
+        const avg=sum/cnt;
+        const darkness=1-avg/255;
+        const r=darkness*maxR*(grid/2);
+        if(r<0.4)continue;
+        out.push({type:'ht',cx:x+grid/2,cy:y+grid/2,r,darkness,phase:Math.random()*Math.PI*2,shape});
+      }
+    }
+  } else if(currentMode==='dither'){
+    const dotSize=parseInt(document.getElementById('dt-size').value);
+    const thresh=parseInt(document.getElementById('dt-thresh').value);
+    const algo=document.getElementById('dt-algo').value;
+    const w=srcW,h=srcH;
+    const gray=new Float32Array(w*h);
+    for(let i=0;i<w*h;i++)gray[i]=d[i*4]*0.299+d[i*4+1]*0.587+d[i*4+2]*0.114;
+    const bayer4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+    const buf=gray.slice();
+    if(algo==='floyd'||algo==='atkinson'){
+      for(let y=0;y<h;y++){
+        for(let x=0;x<w;x++){
+          const old=buf[y*w+x];const nw=old<thresh?0:255;buf[y*w+x]=nw;
+          const err=(old-nw)/(algo==='atkinson'?8:1);
+          if(algo==='floyd'){
+            if(x+1<w)buf[y*w+x+1]+=err*7/16;
+            if(y+1<h){if(x-1>=0)buf[(y+1)*w+x-1]+=err*3/16;buf[(y+1)*w+x]+=err*5/16;if(x+1<w)buf[(y+1)*w+x+1]+=err/16;}
+          } else {
+            if(x+1<w)buf[y*w+x+1]+=err;if(x+2<w)buf[y*w+x+2]+=err;
+            if(y+1<h){if(x-1>=0)buf[(y+1)*w+x-1]+=err;buf[(y+1)*w+x]+=err;if(x+1<w)buf[(y+1)*w+x+1]+=err;}
+            if(y+2<h)buf[(y+2)*w+x]+=err;
+          }
+        }
+      }
+      for(let y=0;y<h;y+=dotSize)for(let x=0;x<w;x+=dotSize)if((buf[y*w+x]||0)<128)out.push({type:'dt',x,y,s:dotSize,phase:Math.random()*Math.PI*2});
+    } else {
+      for(let y=0;y<h;y+=dotSize){
+        for(let x=0;x<w;x+=dotSize){
+          const bx=(Math.floor(x/dotSize))%4,by=(Math.floor(y/dotSize))%4;
+          const thr=(bayer4[by*4+bx]/16)*255;
+          if((gray[y*w+x]||0)<thr)out.push({type:'dt',x,y,s:dotSize,phase:Math.random()*Math.PI*2});
+        }
+      }
+    }
+  } else {
+    const block=parseInt(document.getElementById('rg-block').value);
+    const roughness=parseFloat(document.getElementById('rg-rough').value);
+    const sw=parseFloat(document.getElementById('rg-stroke').value);
+    const style=document.getElementById('rg-style').value;
+    const rnd=(v,amt)=>v+(Math.random()-0.5)*amt*2;
+    for(let y=0;y<srcH;y+=block){
+      for(let x=0;x<srcW;x+=block){
+        let sum=0,cnt=0;
+        for(let dy=0;dy<block&&y+dy<srcH;dy++)for(let dx=0;dx<block&&x+dx<srcW;dx++){sum+=grayAt(d,x+dx,y+dy,srcW);cnt++;}
+        const avg=sum/cnt;const darkness=1-avg/255;
+        if(darkness<0.07)continue;
+        const numL=Math.ceil(darkness*3);
+        for(let n=0;n<numL;n++){
+          const tv=numL===1?0.5:n/(numL-1);
+          const x2=x+block,y2=y+block;
+          const alpha=Math.min(1,darkness+0.2);
+          if(style==='hatched'||style==='cross'){
+            out.push({type:'rg',kind:'line',x1:rnd(x,roughness),y1:rnd(y+tv*block,roughness),x2:rnd(x2,roughness),y2:rnd(y+tv*block,roughness),sw,alpha,phase:Math.random()*Math.PI*2,ox:x+block/2,oy:y+tv*block});
+            if(style==='cross')out.push({type:'rg',kind:'line',x1:rnd(x+tv*block,roughness),y1:rnd(y,roughness),x2:rnd(x+tv*block,roughness),y2:rnd(y2,roughness),sw,alpha,phase:Math.random()*Math.PI*2,ox:x+tv*block,oy:y+block/2});
+          } else {
+            out.push({type:'rg',kind:'dot',cx:rnd(x+Math.random()*block,roughness),cy:rnd(y+Math.random()*block,roughness),r:sw*0.8,alpha,phase:Math.random()*Math.PI*2});
+          }
+        }
+      }
+    }
+  }
+  return isExport?out:elements;
+}
+
+function drawFrame(time){
+  if(!elements.length)return;
+  const ctx=outCanvas.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+
+  const animType=document.getElementById('anim-type').value;
+  const speed=parseFloat(document.getElementById('anim-speed').value);
+  const intensity=parseInt(document.getElementById('anim-intensity').value);
+  const colorA=hexToRgb(document.getElementById('anim-color-a').value);
+  const colorB=hexToRgb(document.getElementById('anim-color-b').value);
+  const htBg=document.getElementById(currentMode==='halftone'?'ht-bg':'dt-bg')||{value:'#f5f0e8'};
+
+  if(currentMode==='halftone'||currentMode==='dither'){
+    const bgEl=document.getElementById(currentMode==='halftone'?'ht-bg':'dt-bg');
+    ctx.fillStyle=bgEl?bgEl.value:'#f5f0e8';
+    ctx.fillRect(0,0,W,H);
+  } else {
+    ctx.fillStyle='#f5f0e8';
+    ctx.fillRect(0,0,W,H);
+  }
+
+  const T=time*speed;
+
+  elements.forEach((el,i)=>{
+    const phase=el.phase||0;
+    const s=Math.sin(T+phase);
+    const s2=Math.sin(T*0.5+phase);
+
+    if(el.type==='ht'){
+      let r=el.r;let col=colorA;
+      if(animType==='bounce'){r=el.r*(1+(s*intensity*0.03));}
+      else if(animType==='breathe'){r=el.r*(1+(s2*intensity*0.05));}
+      else if(animType==='wave'){const wx=Math.sin(T+el.cx*0.05)*intensity*0.03;r=el.r*(1+wx);}
+      if(animType==='color'){const mix=(s+1)/2;col=lerpColor(colorA,colorB,mix);}
+      else if(animType==='breathe'){const mix=(s2+1)/2;col=lerpColor(colorA,colorB,mix*0.5);}
+      ctx.fillStyle=animType==='color'||animType==='breathe'?rgbStr(col):(document.getElementById('ht-color')?document.getElementById('ht-color').value:'#1a1a1a');
+      const cx=el.cx,cy=el.cy;
+      ctx.beginPath();
+      if(el.shape==='circle'){ctx.arc(cx,cy,Math.max(0.2,r),0,Math.PI*2);}
+      else if(el.shape==='square'){ctx.rect(cx-r,cy-r,r*2,r*2);}
+      else{ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r,cy);ctx.lineTo(cx,cy+r);ctx.lineTo(cx-r,cy);ctx.closePath();}
+      ctx.fill();
+    } else if(el.type==='dt'){
+      let sz=el.s;let col=colorA;
+      if(animType==='bounce'){sz=el.s*(1+(s*intensity*0.04));}
+      else if(animType==='breathe'){sz=el.s*(1+(s2*intensity*0.06));}
+      else if(animType==='wave'){sz=el.s*(1+(Math.sin(T+el.x*0.08)*intensity*0.04));}
+      if(animType==='color'){const mix=(s+1)/2;col=lerpColor(colorA,colorB,mix);}
+      else if(animType==='breathe'){const mix=(s2+1)/2;col=lerpColor(colorA,colorB,mix*0.5);}
+      ctx.fillStyle=animType==='color'||animType==='breathe'?rgbStr(col):(document.getElementById('dt-color')?document.getElementById('dt-color').value:'#1a1a1a');
+      const offset=(sz-el.s)/2;
+      ctx.fillRect(el.x-offset,el.y-offset,Math.max(0.5,sz),Math.max(0.5,sz));
+    } else if(el.type==='rg'){
+      let col=colorA;let alpha=el.alpha;
+      if(animType==='color'){const mix=(s+1)/2;col=lerpColor(colorA,colorB,mix);}
+      else if(animType==='bounce'||animType==='breathe'){alpha=el.alpha*(0.5+(s2*intensity*0.05+0.5)*0.5);}
+      else if(animType==='wave'){alpha=el.alpha*(0.5+(Math.sin(T+(el.ox||0)*0.05)*intensity*0.05+0.5));}
+      ctx.globalAlpha=Math.min(1,Math.max(0.05,alpha));
+      ctx.strokeStyle=animType==='color'?rgbStr(col):'#1a1a1a';
+      ctx.fillStyle=animType==='color'?rgbStr(col):'#1a1a1a';
+      if(el.kind==='line'){
+        let jitter=0;
+        if(animType==='bounce'||animType==='wave'){jitter=(s*intensity*0.4);}
+        ctx.lineWidth=el.sw;
+        ctx.beginPath();ctx.moveTo(el.x1,el.y1+jitter);ctx.lineTo(el.x2,el.y2+jitter);ctx.stroke();
+      } else {
+        let r=el.r;
+        if(animType==='bounce'){r=el.r*(1+s*intensity*0.08);}
+        else if(animType==='breathe'){r=el.r*(1+s2*intensity*0.1);}
+        ctx.beginPath();ctx.arc(el.cx,el.cy,Math.max(0.2,r),0,Math.PI*2);ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
+  });
+}
+
+const playBtn=document.getElementById('play-btn');
+playBtn.addEventListener('click',()=>{
+  animating=!animating;
+  if(animating){
+    playBtn.innerHTML='<i class="ti ti-player-pause" aria-hidden="true"></i> Pause';
+    playBtn.classList.add('playing');
+    let last=null;
+    function loop(ts){
+      if(!animating)return;
+      if(!last)last=ts;
+      t+=(ts-last)/1000;last=ts;
+      drawFrame(t);
+      rafId=requestAnimationFrame(loop);
+    }
+    rafId=requestAnimationFrame(loop);
+  } else {
+    playBtn.innerHTML='<i class="ti ti-player-play" aria-hidden="true"></i> Animate';
+    playBtn.classList.remove('playing');
+    cancelAnimationFrame(rafId);
+  }
+});
+
+document.getElementById('dl-btn').addEventListener('click',()=>{
+  if(!imgData)return;
+  const animType=document.getElementById('anim-type').value;
+  const speed=parseFloat(document.getElementById('anim-speed').value);
+  const intensity=parseInt(document.getElementById('anim-intensity').value);
+  const colorA=document.getElementById('anim-color-a').value;
+  const colorB=document.getElementById('anim-color-b').value;
+  const exportEls=buildElements(fullImgData,fullW,fullH);
+  const EW=fullW,EH=fullH;
+  let svgEls='';
+  const dur=(2/speed).toFixed(1);
+  exportEls.forEach((el,i)=>{
+    const ph=(el.phase||0).toFixed(3);
+    const delay=(-(el.phase||0)/(Math.PI*2)*parseFloat(dur)).toFixed(2);
+    if(el.type==='ht'){
+      const maxScale=1+intensity*0.03;
+      const anim=animType==='bounce'?`<animateTransform attributeName="transform" type="scale" values="1;${maxScale};1" dur="${dur}s" begin="${delay}s" repeatCount="indefinite" additive="sum"/>`
+        :animType==='color'?`<animate attributeName="fill" values="${colorA};${colorB};${colorA}" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/>`
+        :animType==='breathe'?`<animateTransform attributeName="transform" type="scale" values="1;${1+intensity*0.05};1" dur="${(parseFloat(dur)*2).toFixed(1)}s" begin="${delay}s" repeatCount="indefinite" additive="sum"/>`:'';
+      if(el.shape==='circle')svgEls+=`<circle cx="${el.cx.toFixed(1)}" cy="${el.cy.toFixed(1)}" r="${el.r.toFixed(1)}" transform-origin="${el.cx.toFixed(1)} ${el.cy.toFixed(1)}">${anim}</circle>`;
+      else if(el.shape==='square')svgEls+=`<rect x="${(el.cx-el.r).toFixed(1)}" y="${(el.cy-el.r).toFixed(1)}" width="${(el.r*2).toFixed(1)}" height="${(el.r*2).toFixed(1)}" transform-origin="${el.cx.toFixed(1)} ${el.cy.toFixed(1)}">${anim}</rect>`;
+      else svgEls+=`<polygon points="${el.cx.toFixed(1)},${(el.cy-el.r).toFixed(1)} ${(el.cx+el.r).toFixed(1)},${el.cy.toFixed(1)} ${el.cx.toFixed(1)},${(el.cy+el.r).toFixed(1)} ${(el.cx-el.r).toFixed(1)},${el.cy.toFixed(1)}" transform-origin="${el.cx.toFixed(1)} ${el.cy.toFixed(1)}">${anim}</polygon>`;
+    } else if(el.type==='dt'){
+      const cx=el.x+el.s/2,cy=el.y+el.s/2;
+      const maxScale=1+intensity*0.04;
+      const anim=animType==='bounce'?`<animateTransform attributeName="transform" type="scale" values="1;${maxScale};1" dur="${dur}s" begin="${delay}s" repeatCount="indefinite" additive="sum"/>`
+        :animType==='color'?`<animate attributeName="fill" values="${colorA};${colorB};${colorA}" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/>`:'';
+      svgEls+=`<rect x="${el.x}" y="${el.y}" width="${el.s}" height="${el.s}" transform-origin="${cx} ${cy}">${anim}</rect>`;
+    } else if(el.type==='rg'){
+      const anim=animType==='color'?`<animate attributeName="stroke" values="${colorA};${colorB};${colorA}" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/>`
+        :animType==='bounce'?`<animateTransform attributeName="transform" type="translate" values="0,0;0,${(intensity*0.4).toFixed(1)};0,0" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/>`:'';
+      if(el.kind==='line')svgEls+=`<line x1="${el.x1.toFixed(1)}" y1="${el.y1.toFixed(1)}" x2="${el.x2.toFixed(1)}" y2="${el.y2.toFixed(1)}" stroke-opacity="${el.alpha.toFixed(2)}" stroke-width="${el.sw}">${anim}</line>`;
+      else svgEls+=`<circle cx="${el.cx.toFixed(1)}" cy="${el.cy.toFixed(1)}" r="${el.r.toFixed(1)}" fill-opacity="${el.alpha.toFixed(2)}">${anim}</circle>`;
+    }
+  });
+  const bgColor=currentMode==='halftone'?(document.getElementById('ht-bg')?document.getElementById('ht-bg').value:'#f5f0e8'):'#f5f0e8';
+  const inkColor=currentMode==='halftone'?(document.getElementById('ht-color')?document.getElementById('ht-color').value:'#1a1a1a'):(currentMode==='dither'?(document.getElementById('dt-color')?document.getElementById('dt-color').value:'#1a1a1a'):'#1a1a1a');
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${EW} ${EH}" width="${EW}" height="${EH}"><rect width="${EW}" height="${EH}" fill="${bgColor}"/><g fill="${inkColor}" stroke="${inkColor}">${svgEls}</g></svg>`;
+  const blob=new Blob([svg],{type:'image/svg+xml'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`animated-${currentMode}.svg`;a.click();
+});
+
+document.getElementById('copy-btn').addEventListener('click',()=>{
+  outCanvas.toBlob(blob=>{
+    navigator.clipboard.write([new ClipboardItem({'image/png':blob})]).catch(()=>{});
+  });
+  const btn=document.getElementById('copy-btn');btn.textContent='Copied!';setTimeout(()=>btn.textContent='Copy SVG',1500);
+});
+</script>
